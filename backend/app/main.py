@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .dijkstra import get_route, matriz_distancias
-from .graph import cargar_grafo, nodo_mas_cercano
+from .graph import cargar_grafo, nodo_mas_cercano, trazado
 from .schemas import MAX_ENTREGAS, ErrorResponse, GraphResponse, HealthResponse, Leg, RouteRequest, RouteResponse
 from .tsp_backtracking import ruta_optima
 
@@ -88,7 +88,7 @@ def calcular_ruta(pedido: RouteRequest, request: Request) -> RouteResponse:
 
     # 3. Camino por calles de cada tramo
     legs = [
-        Leg(coords=[grafo.coords[v] for v in get_route(paths[a], puntos[b])], distance_m=D[a][b])
+        Leg(coords=trazado(grafo, get_route(paths[a], puntos[b])), distance_m=D[a][b])
         for a, b in zip(orden, orden[1:])
     ]
 

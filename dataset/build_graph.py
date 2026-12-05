@@ -18,5 +18,5 @@ print("Aristas:", G.number_of_edges())
 ox.save_graphml(G, "surco_fc.graphml")
 nodos, aristas = ox.graph_to_gdfs(G)
 nodos.drop(columns="geometry").to_csv("nodos.csv")
-aristas.drop(columns="geometry").to_csv("aristas.csv")
+aristas.to_csv("aristas.csv")  # geometry guarda la curva de cada calle
 print("Archivos guardados: surco_fc.graphml, nodos.csv y aristas.csv")
