@@ -2,7 +2,7 @@
 
 import csv
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 CARPETA_DATASET = Path(__file__).resolve().parents[2] / "dataset"
@@ -14,6 +14,8 @@ class Grafo:
     w2i: dict[int, int]                       # osmid -> índice
     coords: list[tuple[float, float]]         # índice -> (lon, lat)
     G: list[list[tuple[int, float]]]          # G[u] = [(v, metros), ...]
+    # (u, v) -> puntos de la calle, solo para las aristas que no son rectas
+    geometrias: dict[tuple[int, int], list[tuple[float, float]]] = field(default_factory=dict)
 
     @property
     def num_nodos(self) -> int:
@@ -38,13 +40,40 @@ def cargar_grafo(carpeta: Path = CARPETA_DATASET) -> Grafo:
             coords.append((float(fila["x"]), float(fila["y"])))
 
     G = [[] for _ in labels]
+    geometrias = dict()
+    menor = dict()  # (u, v) -> longitud de la arista paralela más corta
     with open(carpeta / "aristas.csv", encoding="utf-8") as f:
         for fila in csv.DictReader(f):
             u = w2i[int(fila["u"])]
             v = w2i[int(fila["v"])]
-            G[u].append((v, float(fila["length"])))
+            metros = float(fila["length"])
+            G[u].append((v, metros))
 
-    return Grafo(labels, w2i, coords, G)
+            # Entre aristas paralelas se dibuja la que usa Dijkstra: la más corta
+            if metros < menor.get((u, v), math.inf):
+                menor[u, v] = metros
+                if fila["geometry"]:
+                    geometrias[u, v] = leer_linestring(fila["geometry"])
+                else:
+                    geometrias.pop((u, v), None)
+
+    return Grafo(labels, w2i, coords, G, geometrias)
+
+
+def leer_linestring(texto: str) -> list[tuple[float, float]]:
+    """Convierte "LINESTRING (lon lat, lon lat, ...)" en una lista de puntos."""
+    interior = texto[texto.index("(") + 1 : texto.rindex(")")]
+    return [tuple(map(float, par.split())) for par in interior.split(",")]
+
+
+# Puntos para dibujar un camino siguiendo la forma de cada calle
+def trazado(grafo: Grafo, camino: list[int]) -> list[tuple[float, float]]:
+    puntos = [grafo.coords[camino[0]]]
+    for u, v in zip(camino, camino[1:]):
+        forma = grafo.geometrias.get((u, v))
+        # El primer punto de la forma es u, que ya está en la lista
+        puntos.extend(forma[1:] if forma else [grafo.coords[v]])
+    return puntos
 
 
 # 2. Distancia en metros entre dos puntos (haversine)
